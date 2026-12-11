@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucas Bosnjak — Automation & Robotics CV</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            kuka: {
+              orange: '#FF5E00',
+              dark: '#2B2F36',
+              light: '#FF8438'
+            },
+            pastel: {
+              sky: '#DDF0FF',
+              yellow: '#FFF7D6',
+              mint: '#D4F5E5',
+              lavender: '#E6DFFF',
+              peach: '#FFE8CC',
+              blue: '#D6ECFF'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: #87909E;
+      color: #1E242B;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Glassmorphic Floating UI */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+    }
+
+    /* Full-Screen Single Cube Face Overlay */
+    #cube-reader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.92);
+      transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.35s ease;
+    }
+
+    #cube-reader-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    /* Custom subtle scrollbar inside the reader face */
+    .cube-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+    .cube-scroll::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.04);
+      border-radius: 9999px;
+    }
+    .cube-scroll::-webkit-scrollbar-thumb {
+      background: rgba(43, 47, 54, 0.22);
+      border-radius: 9999px;
+    }
+    .cube-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(43, 47, 54, 0.38);
+    }
+
+    /* Pulse indicator for robot state */
+    @keyframes softPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+    }
+    .status-dot {
+      animation: softPulse 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Three.js Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Navigation & Identity Header -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-4 sm:p-6 pointer-events-none">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Identity Badge with Portrait Photo -->
+      <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 pointer-events-auto flex items-center gap-3.5">
+        <div id="avatar-trigger" title="Click to preview a different local portrait image"
+             class="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden ring-2 ring-[#FF5E00] shadow-sm shrink-0 bg-[#CFE8F6] cursor-pointer group">
+          <img id="header-avatar-img"
+               src="LucasBosnjak.BcU_HxgK.avif"
+               alt="Lucas Bosnjak"
+               class="w-full h-full object-cover object-top" />
+          <div class="absolute inset-0 bg-slate-900/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            </svg>
+          </div>
+          <input id="avatar-file-input" type="file" accept="image/*" class="hidden" />
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
+            Lucas Bosnjak
+          </h1>
+          <p id="header-subtitle" class="text-xs sm:text-sm font-medium text-slate-600 leading-tight mt-0.5">
+            Automation &amp; Robotics Student
+          </p>
+        </div>
+      </div>
+
+      <!-- Actions: Social Links, JSON Editor Guide, Language Switcher -->
+      <div class="flex items-center gap-2 sm:gap-2.5 pointer-events-auto flex-wrap">
+        <!-- GitHub Link -->
+        <a href="https://github.com/LucasBosnjak" target="_blank" rel="noopener noreferrer"
+           class="glass-panel hover:bg-white transition-all rounded-xl px-3 py-2.5 text-slate-800 hover:text-[#FF5E00] flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-sm"
+           aria-label="GitHub Profile">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          <span class="hidden md:inline">GitHub</span>
+        </a>
+
+        <!-- LinkedIn Link -->
+        <a href="https://www.linkedin.com/in/lucas-bosnjak/" target="_blank" rel="noopener noreferrer"
+           class="glass-panel hover:bg-white transition-all rounded-xl px-3 py-2.5 text-slate-800 hover:text-[#0A66C2] flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-sm"
+           aria-label="LinkedIn Profile">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+          <span class="hidden md:inline">LinkedIn</span>
+        </a>
+
+        <!-- Easy JSON Data / Edit Guide Button -->
+        <button id="open-json-btn" type="button"
+                class="glass-panel hover:bg-white transition-all rounded-xl px-3 py-2.5 text-slate-800 hover:text-[#FF5E00] flex items-center gap-1.5 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer">
+          <svg class="w-4 h-4 text-[#FF5E00]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
+          </svg>
+          <span id="json-btn-label" class="hidden sm:inline">cv-data.json</span>
+        </button>
+
+        <!-- FI / EN Language Toggle Switch -->
+        <div class="glass-panel rounded-xl p-1 flex items-center shadow-sm" role="group" aria-label="Language Switch">
+          <button id="lang-en-btn" type="button"
+                  class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-[#FF5E00] text-white shadow-sm">
+            EN
+          </button>
+          <button id="lang-fi-btn" type="button"
+                  class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-700 hover:text-slate-900">
+            FI
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Minimal Bottom Status Prompt -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none">
+    <div class="max-w-xl mx-auto flex justify-center">
+      <div class="glass-panel rounded-full px-4 py-1.5 flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 pointer-events-auto shadow-sm">
+        <span id="robot-status-dot" class="w-2.5 h-2.5 rounded-full bg-[#FF5E00] status-dot"></span>
+        <span id="instruction-text">Click any cube on the workbench to inspect section</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Full-Screen Single-Face Cube Reader Overlay -->
+  <section id="cube-reader-overlay" aria-modal="true" role="dialog">
+    <!-- Top Sticky Bar inside the Expanded Cube Face -->
+    <div class="w-full px-4 sm:px-8 py-4 sm:py-5 flex items-center justify-between border-b border-slate-900/10 bg-white/45 backdrop-blur-md shrink-0">
+      <div class="flex items-center gap-3">
+        <span id="reader-cube-badge" class="px-3 py-1 rounded-xl text-xs font-mono font-bold uppercase tracking-wider bg-slate-900 text-white">
+          UNIT 01
+        </span>
+        <h2 id="reader-cube-title" class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+          Profile
+        </h2>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <!-- Language Toggle mirrored inside reader for convenience -->
+        <div class="bg-white/75 border border-slate-900/10 rounded-xl p-1 flex items-center">
+          <button id="reader-lang-en" type="button"
+                  class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer bg-[#FF5E00] text-white">
+            EN
+          </button>
+          <button id="reader-lang-fi" type="button"
+                  class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer text-slate-700">
+            FI
+          </button>
+        </div>
+
+        <!-- Put Cube Back Button -->
+        <button id="put-back-btn" type="button"
+                class="bg-[#2B2F36] hover:bg-[#FF5E00] text-white font-bold text-xs sm:text-sm px-4 py-2.5 sm:px-5 sm:py-3 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+          </svg>
+          <span id="put-back-label">Put Cube Back</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Single-Face Content Area -->
+    <div class="flex-1 overflow-y-auto cube-scroll px-4 sm:px-8 py-6 sm:py-10">
+      <div id="reader-content-body" class="max-w-3xl mx-auto space-y-6 pb-12">
+        <!-- Dynamically injected section cards -->
+      </div>
+    </div>
+  </section>
+
+  <!-- JSON Data Structure & GitHub Quick-Edit Guide Modal -->
+  <div id="json-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Editable CV Data Structure (<code class="text-[#FF5E00]">CV_DATA</code>)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Edit this single JSON block in <code class="font-mono">index.html</code> directly on GitHub to update your CV anytime.</p>
+        </div>
+        <button id="close-json-btn" type="button" class="p-2 rounded-xl hover:bg-slate-200/70 text-slate-600 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 overflow-y-auto cube-scroll flex-1 bg-slate-900 text-slate-100 font-mono text-xs leading-relaxed">
+        <pre id="json-preview-code" class="whitespace-pre-wrap break-words"></pre>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+        <span id="copy-feedback" class="text-xs font-semibold text-emerald-600 opacity-0 transition-opacity">Copied JSON to clipboard!</span>
+        <button id="copy-json-btn" type="button"
+                class="bg-[#FF5E00] hover:bg-[#e55300] text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition-all cursor-pointer">
+          Copy CV_DATA JSON
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application Script -->
+  <script type="module">
+    import * as THREE from 'three';
+
+    /**
+     * ============================================================================
+     * 1. EDITABLE CV DATA (CV_DATA)
+     * ============================================================================
+     * Lucas: Whenever you earn new ECTS credits, finish a course, or start a new
+     * role, simply edit this object directly in GitHub's web editor. All 3D cube
+     * labels, colors, and full-screen cards update automatically!
+     */
+    const CV_DATA = {
+      meta: {
+        name: "Lucas Bosnjak",
+        profileImage: "LucasBosnjak.BcU_HxgK.avif",
+        fallbackImage: "profile.jpg",
+        github: "https://github.com/LucasBosnjak",
+        linkedin: "https://www.linkedin.com/in/lucas-bosnjak/"
+      },
+      ui: {
+        en: {
+          subtitle: "Automation & Robotics Student",
+          instructionIdle: "Click any cube on the workbench to inspect section",
+          instructionPicking: "KUKA robot arm retrieving cube...",
+          instructionReturning: "Returning cube to docking pad...",
+          putBack: "Put Cube Back",
+          unitLabel: "CUBE"
+        },
+        fi: {
+          subtitle: "Automaation ja robotiikan opiskelija",
+          instructionIdle: "Klikkaa mitä tahansa kuutiota avataksesi osion",
+          instructionPicking: "KUKA-robottikäsi noutaa kuutiota...",
+          instructionReturning: "Palautetaan kuutio telakointialustalle...",
+          putBack: "Palauta kuutio",
+          unitLabel: "KUUTIO"
+        }
+      },
+      cubes: [
+        {
+          id: "profile",
+          index: "01",
+          pastelHex: "#B8E0F6",       // Pastel Sky Blue
+          accentHex: "#0369A1",       // Deep Sky Blue Accent
+          title: {
+            en: "Profile",
+            fi: "Profiili"
+          },
+          subtitle: {
+            en: "Bio & Languages",
+            fi: "Esittely & Kielitaito"
+          },
+          content: {
+            en: {
+              headline: "Automation & Robotics Engineering Student at Aalto University",
+              summary: "Motivated and goal-oriented Aalto University student in Automation and Robotics with strong technical skills, great interpersonal communication, and proven leadership experience.",
+              focusTitle: "Core Technical Focus",
+              focusTags: [
+                "Automation Systems",
+                "Robotics",
+                "PLC Programming",
+                "C Programming",
+                "Python",
+                "Control & Systems Engineering"
+              ],
+              languagesTitle: "Languages",
+              languages: [
+                { name: "Finnish", level: "Native", percent: 100 },
+                { name: "English", level: "Fluent", percent: 95 },
+                { name: "Swedish", level: "Good academic proficiency", percent: 75 }
+              ],
+              linksTitle: "Connect & Code"
+            },
+            fi: {
+              headline: "Automaation ja robotiikan opiskelija Aalto-yliopistossa",
+              summary: "Motivoitunut ja tavoitteellinen Aalto-yliopiston opiskelija, joka omaa vahvan teknisen osaamisen, hyvät vuorovaikutustaidot sekä kokemusta vastuutehtävistä.",
+              focusTitle: "Tekninen ydinosaaminen",
+              focusTags: [
+                "Automaatiojärjestelmät",
+                "Robotiikka",
+                "PLC-ohjelmointi",
+                "C-ohjelmointi",
+                "Python",
+                "Säätö- ja systeemitekniikka"
+              ],
+              languagesTitle: "Kielitaito",
+              languages: [
+                { name: "Suomi", level: "Äidinkieli", percent: 100 },
+                { name: "Englanti", level: "Erinomainen", percent: 95 },
+                { name: "Ruotsi", level: "Hyvä akateeminen taso", percent: 75 }
+              ],
+              linksTitle: "Verkostot & Koodi"
+            }
+          }
+        },
+        {
+          id: "education",
+          index: "02",
+          pastelHex: "#FDE8A6",       // Pastel Butter Yellow
+          accentHex: "#B45309",       // Warm Amber Accent
+          title: {
+            en: "Education",
+            fi: "Koulutus"
+          },
+          subtitle: {
+            en: "Aalto & AI Studies",
+            fi: "Aalto & Opinnot"
+          },
+          content: {
+            en: {
+              degrees: [
+                {
+                  institution: "Aalto University",
+                  period: "08/2025 – Present",
+                  program: "B.Sc. Programme in Electrical Engineering",
+                  major: "Major: Automation and Robotics",
+                  highlight: "Completed credits: 126 ECTS",
+                  description: "In-depth studies focusing on automation systems, fundamentals of robotics, PLC programming, C and Python programming, as well as control and systems engineering."
+                },
+                {
+                  institution: "Turun Suomalaisen Yhteiskoulun lukio",
+                  period: "Graduated 01.06.2024",
+                  program: "Finnish Matriculation Examination",
+                  major: "Upper Secondary School Diploma",
+                  highlight: "Top Grades: Laudatur (L) & Eximia (E)",
+                  grades: [
+                    "Laudatur (L): Advanced Mathematics, Physics",
+                    "Eximia (E): Finnish, English, Social Studies"
+                  ]
+                }
+              ],
+              independentTitle: "Independent Studies & AI Certificates",
+              independentCourses: [
+                {
+                  provider: "Lens Academy",
+                  course: "Compute Verification 1, Certificate"
+                },
+                {
+                  provider: "Meridian Cambridge",
+                  course: "Language Models and Intelligent Agentic Systems Course"
+                },
+                {
+                  provider: "Iliad",
+                  course: "Scalable Oversight and Debate in AI Certificate"
+                }
+              ]
+            },
+            fi: {
+              degrees: [
+                {
+                  institution: "Aalto-yliopisto",
+                  period: "08/2025 – Nykyhetki",
+                  program: "Sähkötekniikan kandidaattiohjelma",
+                  major: "Pääaine: Automaatio ja robotiikka",
+                  highlight: "Suoritetut opinnot: 126 opintopistettä (op)",
+                  description: "Opinnoissa keskitytään syvällisesti automaatiojärjestelmiin, robotiikan perusteisiin, PLC-ohjelmointiin, C- ja Python-ohjelmointiin sekä säätö- ja systeemitekniikkaan."
+                },
+                {
+                  institution: "Turun Suomalaisen Yhteiskoulun lukio",
+                  period: "Valmistunut 01.06.2024",
+                  program: "Ylioppilastutkinto",
+                  major: "Lukion päättötodistus",
+                  highlight: "Arvosanat: Laudatur (L) & Eximia (E)",
+                  grades: [
+                    "Laudatur (L): Pitkä matematiikka, Fysiikka",
+                    "Eximia (E): Äidinkieli, Englanti, Yhteiskuntaoppi"
+                  ]
+                }
+              ],
+              independentTitle: "Itsenäiset opinnot & Tekoälysertifikaatit",
+              independentCourses: [
+                {
+                  provider: "Lens Academy",
+                  course: "Compute Verification 1, Certificate"
+                },
+                {
+                  provider: "Meridian Cambridge",
+                  course: "Language Models and Intelligent Agentic Systems Course"
+                },
+                {
+                  provider: "Iliad",
+                  course: "Scalable Oversight and Debate in AI Certificate"
+                }
+              ]
+            }
+          }
+        },
+        {
+          id: "experience",
+          index: "03",
+          pastelHex: "#BCEAD5",       // Pastel Mint
+          accentHex: "#15803D",       // Deep Emerald Accent
+          title: {
+            en: "Experience",
+            fi: "Työkokemus"
+          },
+          subtitle: {
+            en: "Roles & Advocacy",
+            fi: "Työ- ja luottamustehtävät"
+          },
+          content: {
+            en: {
+              roles: [
+                {
+                  role: "Private Sector Committee",
+                  organization: "TEK (Academic Engineers and Architects in Finland)",
+                  period: "11/2026 – Present",
+                  bullets: [
+                    "Contributing to labor market policy and engineering advocacy.",
+                    "Developing stakeholder networking and organizational influencing skills."
+                  ]
+                },
+                {
+                  role: "Football Referee",
+                  organization: "Football Association of Finland (Suomen Palloliitto)",
+                  period: "04/2024 – Present",
+                  bullets: [
+                    "Fast decision-making and composure in high-pressure match situations.",
+                    "Clear communication and collaboration with players, coaches, and officials during sporting events."
+                  ]
+                },
+                {
+                  role: "Sales Negotiator",
+                  organization: "Superior Sales Oy",
+                  period: "07/2023 – 09/2023",
+                  bullets: [
+                    "Customer acquisition and goal-oriented sales execution.",
+                    "Customer needs assessment and solution-oriented negotiation.",
+                    "Strengthened an independent, self-driven work ethic."
+                  ]
+                }
+              ]
+            },
+            fi: {
+              roles: [
+                {
+                  role: "Yksityisen sektorin valiokunta",
+                  organization: "TEK (Tekniikan akateemiset)",
+                  period: "11/2026 – Nykyhetki",
+                  bullets: [
+                    "Työmarkkinapolitiikkaa ja edunvalvontaa.",
+                    "Vaikuttamis- ja verkostoitumistaitoja."
+                  ]
+                },
+                {
+                  role: "Erotuomari",
+                  organization: "Suomen Palloliitto",
+                  period: "04/2024 – Nykyhetki",
+                  bullets: [
+                    "Nopea päätöksenteko ja tilanteiden hallinta paineen alaisena.",
+                    "Sujuva vuorovaikutus ja viestintä eri osapuolten kanssa urheilutapahtumissa."
+                  ]
+                },
+                {
+                  role: "Myyntineuvottelija",
+                  organization: "Superior Sales Oy",
+                  period: "07/2023 – 09/2023",
+                  bullets: [
+                    "Asiakashankinta ja tuotteiden tavoitteellinen myynti.",
+                    "Asiakastarpeiden kartoitus ja ratkaisukeskeinen neuvottelutaito.",
+                    "Itsenäisen ja oma-aloitteisen työskentelytavan vahvistaminen."
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          id: "certifications",
+          index: "04",
+          pastelHex: "#DFD3F8",       // Pastel Lavender
+          accentHex: "#6D28D9",       // Deep Violet Accent
+          title: {
+            en: "Certifications",
+            fi: "Pätevyydet"
+          },
+          subtitle: {
+            en: "Qualifications & Licences",
+            fi: "Pätevyydet ja todistukset"
+          },
+          content: {
+            en: {
+              items: [
+                {
+                  title: "Finnish Defence Forces Leadership Training",
+                  issuer: "Finnish Defence Forces",
+                  date: "Conscript Service",
+                  description: "Completed leadership training during military service; developed team leadership, situational management, and organizational capabilities."
+                },
+                {
+                  title: "National Speech Communication Certificate",
+                  issuer: "Finnish National Agency for Education (OPH)",
+                  date: "National Qualification",
+                  description: "Demonstrated strong public speaking, argumentation, and group communication competence."
+                },
+                {
+                  title: "Hygiene Passport",
+                  issuer: "Finnish Food Authority (Ruokavirasto)",
+                  date: "03.02.2020",
+                  description: "Certified proficiency in food hygiene and safety standards."
+                },
+                {
+                  title: "Driving Licences",
+                  issuer: "Class B / A1",
+                  date: "Valid",
+                  description: "Passenger car (B) and light motorcycle (A1) driving licences."
+                }
+              ]
+            },
+            fi: {
+              items: [
+                {
+                  title: "Puolustusvoimien johtajakoulutus",
+                  issuer: "Puolustusvoimat",
+                  date: "Varusmiespalvelus",
+                  description: "Suoritettu varusmiespalveluksen aikana. Kehittänyt ryhmänohjausta, tilannejohtamista ja organisointikykyä."
+                },
+                {
+                  title: "Puheviestintätaitojen päättökoe",
+                  issuer: "Opetushallitus (OPH)",
+                  date: "Valtakunnallinen koe",
+                  description: "Osoitettu vahvaa esiintymis- ja ryhmäviestintäosaamista."
+                },
+                {
+                  title: "Hygieniapassi",
+                  issuer: "Ruokavirasto",
+                  date: "03.02.2020",
+                  description: "Elintarvikehygieeninen perusosaaminen."
+                },
+                {
+                  title: "Ajokortit",
+                  issuer: "Luokat: B / A1",
+                  date: "Voimassa",
+                  description: "Henkilöauto- (B) ja kevytmoottoripyöräkortti (A1)."
+                }
+              ]
+            }
+          }
+        }
+      ]
+    };
+
+    /**
+     * ============================================================================
+     * 2. APPLICATION STATE & PORTRAIT AVATAR HANDLING
+     * ============================================================================
+     */
+    let currentLang = 'en';
+    let appState = 'IDLE'; // 'IDLE' | 'PICKING' | 'READING' | 'RETURNING'
+    let activeCubeIndex = -1;
+    let hoveredCubeIndex = -1;
+    let animProgress = 0;
+
+    const container = document.getElementById('canvas-container');
+    const headerSubtitle = document.getElementById('header-subtitle');
+    const instructionText = document.getElementById('instruction-text');
+    const readerOverlay = document.getElementById('cube-reader-overlay');
+    const readerCubeBadge = document.getElementById('reader-cube-badge');
+    const readerCubeTitle = document.getElementById('reader-cube-title');
+    const readerContentBody = document.getElementById('reader-content-body');
+    const putBackBtn = document.getElementById('put-back-btn');
+    const putBackLabel = document.getElementById('put-back-label');
+
+    // Portrait image setup with automatic fallback chain + local preview upload
+    const headerAvatarImg = document.getElementById('header-avatar-img');
+    const avatarTrigger = document.getElementById('avatar-trigger');
+    const avatarFileInput = document.getElementById('avatar-file-input');
+
+    const FALLBACK_PORTRAIT_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#B8E0F6"/>
+            <stop offset="100%" stop-color="#DFD3F8"/>
+          </linearGradient>
+        </defs>
+        <rect width="120" height="120" fill="url(#bg)"/>
+        <circle cx="60" cy="44" r="21" fill="#334155"/>
+        <path d="M22 114c4-24 20-35 38-35s34 11 38 35" fill="#7C5832"/>
+        <path d="M48 79l12 14 12-14" fill="#F8FAFC"/>
+      </svg>
+    `)}`;
+
+    let currentAvatarSrc = CV_DATA.meta.profileImage;
+    try {
+      const savedAvatar = localStorage.getItem('lucas_cv_avatar');
+      if (savedAvatar) currentAvatarSrc = savedAvatar;
+    } catch (_) {}
+
+    let fallbackStep = 0;
+    headerAvatarImg.src = currentAvatarSrc;
+    headerAvatarImg.onerror = () => {
+      if (fallbackStep === 0) {
+        fallbackStep = 1;
+        headerAvatarImg.src = CV_DATA.meta.fallbackImage;
+      } else {
+        currentAvatarSrc = FALLBACK_PORTRAIT_SVG;
+        headerAvatarImg.onerror = null;
+        headerAvatarImg.src = FALLBACK_PORTRAIT_SVG;
+      }
+    };
+    headerAvatarImg.onload = () => {
+      currentAvatarSrc = headerAvatarImg.src;
+    };
+
+    avatarTrigger.addEventListener('click', () => avatarFileInput.click());
+    avatarFileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target.result;
+        currentAvatarSrc = dataUrl;
+        headerAvatarImg.src = dataUrl;
+        try {
+          localStorage.setItem('lucas_cv_avatar', dataUrl);
+        } catch (_) {}
+        if (appState === 'READING' && activeCubeIndex === 0) {
+          openCubeReader(0);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    /**
+     * ============================================================================
+     * 3. THREE.JS SCENE, FIXED CAMERA & ROBOTICS LAB ENVIRONMENT
+     * ============================================================================
+     */
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87909E);
+    scene.fog = new THREE.FogExp2(0x87909E, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    function applyFixedCamera() {
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.aspect = aspect;
+      const extraZ = aspect < 1.65 ? (1.65 - aspect) * 4.4 : 0;
+      camera.position.set(0.1, 5.15 + extraZ * 0.25, 9.75 + extraZ);
+      camera.lookAt(0.1, 1.45, -0.35);
+      camera.updateProjectionMatrix();
+    }
+    applyFixedCamera();
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    // --- LIGHTING ---
+    const hemiLight = new THREE.HemisphereLight(0xF8FAFC, 0x64748B, 1.15);
+    hemiLight.position.set(0, 12, 0);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xFFFDF8, 1.55);
+    keyLight.position.set(4.5, 11.5, 6.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 30;
+    const d = 8.5;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xCBE7FA, 0.85);
+    fillLight.position.set(-7.5, 6.5, 4.5);
+    scene.add(fillLight);
+
+    // Subtle Accent Point Lights for Left Tool Wall & Right Computer Workstations
+    const leftBayLight = new THREE.PointLight(0xFFF7E2, 1.4, 9);
+    leftBayLight.position.set(-4.6, 3.6, 0.2);
+    scene.add(leftBayLight);
+
+    const rightBayLight = new THREE.PointLight(0xE0F2FE, 1.5, 9);
+    rightBayLight.position.set(4.8, 3.4, 0.2);
+    scene.add(rightBayLight);
+
+    // --- PROCEDURAL TEXTURES FOR FLOOR, DARKER GRAY WALLS & SCREENS ---
+    function createLightGrayFloorTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Solid light gray base
+      ctx.fillStyle = '#D5DAE1';
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle matte micro-speckle texture
+      for (let i = 0; i < 4200; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const r = 0.6 + Math.random() * 1.4;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.22)' : 'rgba(95, 105, 118, 0.11)';
+        ctx.fillRect(x, y, r, r);
+      }
+
+      // Subtle architectural floor slab seams
+      ctx.strokeStyle = 'rgba(150, 160, 172, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, size - 2, size - 2);
+      ctx.beginPath();
+      ctx.moveTo(size / 2, 0);
+      ctx.lineTo(size / 2, size);
+      ctx.moveTo(0, size / 2);
+      ctx.lineTo(size, size / 2);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(9, 9);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createDarkWallTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Medium architectural gray base (lighter than before, darker than floor)
+      ctx.fillStyle = '#7D8693';
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle matte surface texture
+      for (let i = 0; i < 3200; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)';
+        ctx.fillRect(x, y, 1.5, 1.5);
+      }
+
+      // Subtle vertical architectural panel seams
+      ctx.strokeStyle = 'rgba(42, 50, 62, 0.30)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, size - 2, size - 2);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 2);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createPegboardTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#313740';
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.fillStyle = '#181C22';
+      const step = 24;
+      for (let y = step; y < size; y += step) {
+        for (let x = step; x < size; x += step) {
+          ctx.beginPath();
+          ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 1.5);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createScreenTexture(mode) {
+      const w = 512;
+      const h = 320;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      if (mode === 'whiteboard') {
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(24, 22, 180, 12);
+        ctx.fillStyle = '#B8E0F6';
+        ctx.fillRect(36, 75, 110, 62);
+        ctx.fillStyle = '#FDE8A6';
+        ctx.fillRect(200, 75, 110, 62);
+        ctx.fillStyle = '#BCEAD5';
+        ctx.fillRect(364, 75, 110, 62);
+        ctx.strokeStyle = '#FF5E00';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(146, 106);
+        ctx.lineTo(198, 106);
+        ctx.moveTo(310, 106);
+        ctx.lineTo(362, 106);
+        ctx.stroke();
+        ctx.strokeStyle = '#0369A1';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(40, 250);
+        ctx.bezierCurveTo(150, 170, 290, 280, 465, 185);
+        ctx.stroke();
+      } else if (mode === 'cad') {
+        ctx.fillStyle = '#161B24';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#252D3A';
+        ctx.fillRect(0, 0, w, 28);
+        ctx.fillStyle = '#FF5E00';
+        ctx.fillRect(14, 8, 52, 12);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1;
+        for (let gx = 32; gx < w; gx += 32) {
+          ctx.beginPath(); ctx.moveTo(gx, 28); ctx.lineTo(gx, h); ctx.stroke();
+        }
+        for (let gy = 56; gy < h; gy += 32) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+        }
+        ctx.strokeStyle = '#FF5E00';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(60, 240);
+        ctx.quadraticCurveTo(210, 70, 420, 150);
+        ctx.stroke();
+        ['#38BDF8', '#FBBF24', '#34D399', '#FF5E00'].forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(360, 52 + i * 24, 110 - i * 14, 10);
+        });
+      } else {
+        ctx.fillStyle = '#11161F';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#1E2532';
+        ctx.fillRect(0, 0, 110, h);
+        const lineColors = ['#38BDF8', '#FDE047', '#34D399', '#FF8438', '#C4B5FD'];
+        for (let row = 0; row < 11; row++) {
+          ctx.fillStyle = lineColors[row % lineColors.length];
+          const indent = (row % 3) * 18;
+          const barW = 90 + ((row * 47) % 190);
+          ctx.fillRect(132 + indent, 30 + row * 23, barW, 9);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // --- ROBOTICS LAB FLOOR & ENCLOSED DARKER GRAY WALLS ---
+    const labGroup = new THREE.Group();
+    scene.add(labGroup);
+
+    const floorTexture = createLightGrayFloorTexture();
+    const darkWallTexture = createDarkWallTexture();
+
+    // Light Gray Solid Floor with Subtle Texture
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 32),
+      new THREE.MeshStandardMaterial({
+        map: floorTexture,
+        color: 0xE2E6EC,
+        roughness: 0.78,
+        metalness: 0.05
+      })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    labGroup.add(floor);
+
+    // Subtle Pastel Safety Floor Boundary Ring around Robot Cell
+    const safetyZoneMat = new THREE.MeshBasicMaterial({ color: 0xFDE08D, transparent: true, opacity: 0.72 });
+    const safetyFrameOuter = new THREE.Mesh(new THREE.RingGeometry(3.45, 3.60, 64), safetyZoneMat);
+    safetyFrameOuter.rotation.x = -Math.PI / 2;
+    safetyFrameOuter.position.set(0, 0.004, 0.45);
+    labGroup.add(safetyFrameOuter);
+
+    const sideWallMat = new THREE.MeshStandardMaterial({
+      map: darkWallTexture,
+      color: 0x959EAB,
+      roughness: 0.80,
+      metalness: 0.06
+    });
+
+    const backWallMat = new THREE.MeshStandardMaterial({
+      map: darkWallTexture,
+      color: 0xA0A9B5,
+      roughness: 0.80,
+      metalness: 0.06
+    });
+
+    const baseboardMat = new THREE.MeshStandardMaterial({
+      color: 0x262B33,
+      roughness: 0.5,
+      metalness: 0.3
+    });
+
+    // Rear Darker Gray Lab Wall & Frosted Daylight Windows
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(13.2, 9.5, 0.4), backWallMat);
+    backWall.position.set(0.15, 4.75, -6.4);
+    backWall.receiveShadow = true;
+    labGroup.add(backWall);
+
+    const backBaseboard = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.24, 0.46), baseboardMat);
+    backBaseboard.position.set(0.15, 0.12, -6.36);
+    labGroup.add(backBaseboard);
+
+    // Wainscot Pastel Yellow Accent Stripe on Rear Wall
+    const wallStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(12.8, 0.2, 0.44),
+      new THREE.MeshStandardMaterial({ color: 0xFDE69A, roughness: 0.55 })
+    );
+    wallStripe.position.set(0.15, 1.42, -6.36);
+    labGroup.add(wallStripe);
+
+    // Frosted Lab Observation Windows on Rear Wall
+    [-3.4, 0.15, 3.7].forEach((wx) => {
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 2.3, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0x2B313B, roughness: 0.4, metalness: 0.4 })
+      );
+      frame.position.set(wx, 4.35, -6.16);
+      labGroup.add(frame);
+
+      const pane = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.58, 2.08),
+        new THREE.MeshBasicMaterial({ color: 0xEEF6FC })
+      );
+      pane.position.set(wx, 4.35, -6.08);
+      labGroup.add(pane);
+    });
+
+    // --- LEFT SIDE WALL (x = -6.05): TOOL WALL WITH SHELVES & TOOL CHEST ---
+    const leftWallX = -6.05;
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9.5, 14.5), sideWallMat);
+    leftWall.position.set(leftWallX, 4.75, 0.65);
+    leftWall.receiveShadow = true;
+    labGroup.add(leftWall);
+
+    const leftBaseboard = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 14.5), baseboardMat);
+    leftBaseboard.position.set(leftWallX + 0.03, 0.12, 0.65);
+    labGroup.add(leftBaseboard);
+
+    const leftToolGroup = new THREE.Group();
+    leftToolGroup.position.set(leftWallX + 0.22, 0, -0.45);
+    labGroup.add(leftToolGroup);
+
+    // Pegboard Tool Panel Mounted on Left Wall
+    const pegFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 1.68, 3.35),
+      new THREE.MeshStandardMaterial({ color: 0x1E232B, roughness: 0.45, metalness: 0.4 })
+    );
+    pegFrame.position.set(0.04, 2.45, 0);
+    pegFrame.castShadow = true;
+    leftToolGroup.add(pegFrame);
+
+    const pegBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.09, 1.54, 3.2),
+      new THREE.MeshStandardMaterial({ map: createPegboardTexture(), roughness: 0.65 })
+    );
+    pegBoard.position.set(0.045, 2.45, 0);
+    leftToolGroup.add(pegBoard);
+
+    // Hanging Wrenches on Pegboard
+    const chromeToolMat = new THREE.MeshStandardMaterial({ color: 0xDCE3EC, roughness: 0.22, metalness: 0.85 });
+    const orangeGripMat = new THREE.MeshStandardMaterial({ color: 0xFF5E00, roughness: 0.35 });
+    const pastelYellowMat = new THREE.MeshStandardMaterial({ color: 0xFDE8A6, roughness: 0.4 });
+    const pastelBlueMat = new THREE.MeshStandardMaterial({ color: 0xB8E0F6, roughness: 0.4 });
+    const pastelMintMat = new THREE.MeshStandardMaterial({ color: 0xBCEAD5, roughness: 0.4 });
+
+    for (let w = 0; w < 6; w++) {
+      const len = 0.46 - w * 0.035;
+      const wrench = new THREE.Mesh(new THREE.BoxGeometry(0.025, len, 0.045), chromeToolMat);
+      wrench.position.set(0.11, 2.92 - len * 0.5, -1.25 + w * 0.16);
+      wrench.castShadow = true;
+      leftToolGroup.add(wrench);
+    }
+
+    // Hanging Screwdrivers (Orange & Pastel Yellow Handles)
+    for (let s = 0; s < 5; s++) {
+      const zPos = -0.05 + s * 0.16;
+      const handle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.028, 0.024, 0.16, 12),
+        s % 2 === 0 ? orangeGripMat : pastelYellowMat
+      );
+      handle.position.set(0.11, 2.96, zPos);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 10), chromeToolMat);
+      shaft.position.set(0.11, 2.77, zPos);
+      leftToolGroup.add(handle, shaft);
+    }
+
+    // Hanging Pliers on Right Side of Pegboard
+    for (let p = 0; p < 3; p++) {
+      const zPos = 0.92 + p * 0.22;
+      const gripL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.22, 0.025), orangeGripMat);
+      gripL.position.set(0.11, 2.74, zPos - 0.02);
+      gripL.rotation.x = 0.12;
+      const gripR = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.22, 0.025), orangeGripMat);
+      gripR.position.set(0.11, 2.74, zPos + 0.02);
+      gripR.rotation.x = -0.12;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.11, 0.05), chromeToolMat);
+      head.position.set(0.11, 2.89, zPos);
+      leftToolGroup.add(gripL, gripR, head);
+    }
+
+    // Horizontal Digital Caliper / Level Bar on Lower Pegboard
+    const caliperBar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.95), chromeToolMat);
+    caliperBar.position.set(0.11, 2.02, -0.45);
+    const caliperSlide = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.16), orangeGripMat);
+    caliperSlide.position.set(0.115, 2.02, -0.58);
+    leftToolGroup.add(caliperBar, caliperSlide);
+
+    // Wall-Mounted Metal Shelves above & beside Pegboard
+    const shelfBoardMat = new THREE.MeshStandardMaterial({ color: 0x333B46, roughness: 0.45, metalness: 0.45 });
+    const upperShelf = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 4.4), shelfBoardMat);
+    upperShelf.position.set(0.23, 3.62, -0.1);
+    upperShelf.castShadow = true;
+    upperShelf.receiveShadow = true;
+    leftToolGroup.add(upperShelf);
+
+    [-1.9, -0.1, 1.7].forEach((bz) => {
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.24, 0.05), baseboardMat);
+      bracket.position.set(0.2, 3.48, bz);
+      leftToolGroup.add(bracket);
+    });
+
+    // Pastel Storage Bins, Cable Spools & Tool Cases on Upper Shelf
+    const binMats = [pastelBlueMat, pastelYellowMat, pastelMintMat, pastelBlueMat];
+    binMats.forEach((bMat, idx) => {
+      const bin = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.42), bMat);
+      bin.position.set(0.22, 3.78, -1.75 + idx * 0.52);
+      bin.castShadow = true;
+      const label = new THREE.Mesh(
+        new THREE.BoxGeometry(0.02, 0.09, 0.22),
+        new THREE.MeshBasicMaterial({ color: 0xFFFFFF })
+      );
+      label.position.set(0.405, 3.79, -1.75 + idx * 0.52);
+      leftToolGroup.add(bin, label);
+    });
+
+    // KUKA-Orange Wire Spools & Hardware Case on Right Half of Shelf
+    [0.55, 0.92].forEach((sz) => {
+      const flange1 = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 20), baseboardMat);
+      flange1.rotation.z = Math.PI / 2;
+      flange1.position.set(0.16, 3.80, sz);
+      const wireCore = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 20), orangeGripMat);
+      wireCore.rotation.z = Math.PI / 2;
+      wireCore.position.set(0.25, 3.80, sz);
+      const flange2 = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 20), baseboardMat);
+      flange2.rotation.z = Math.PI / 2;
+      flange2.position.set(0.34, 3.80, sz);
+      leftToolGroup.add(flange1, wireCore, flange2);
+    });
+
+    const toolCase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.58), orangeGripMat);
+    toolCase.position.set(0.22, 3.76, 1.55);
+    toolCase.castShadow = true;
+    leftToolGroup.add(toolCase);
+
+    // Side Wall Shelf beside Pegboard (closer to foreground)
+    const sideShelf = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 1.25), shelfBoardMat);
+    sideShelf.position.set(0.22, 2.38, 2.45);
+    sideShelf.castShadow = true;
+    leftToolGroup.add(sideShelf);
+
+    const sideBin1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.44), pastelYellowMat);
+    sideBin1.position.set(0.22, 2.53, 2.18);
+    const sideBin2 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.44), pastelMintMat);
+    sideBin2.position.set(0.22, 2.53, 2.72);
+    leftToolGroup.add(sideBin1, sideBin2);
+
+    // Rolling Industrial Tool Chest Cabinet below Pegboard
+    const chestBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.98, 1.55),
+      new THREE.MeshStandardMaterial({ color: 0x262B34, roughness: 0.45, metalness: 0.45 })
+    );
+    chestBody.position.set(0.36, 0.55, 0);
+    chestBody.castShadow = true;
+    chestBody.receiveShadow = true;
+    leftToolGroup.add(chestBody);
+
+    const chestTop = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 0.05, 1.6),
+      new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.6 })
+    );
+    chestTop.position.set(0.36, 1.06, 0);
+    leftToolGroup.add(chestTop);
+
+    for (let d = 0; d < 4; d++) {
+      const drawer = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.17, 1.42),
+        new THREE.MeshStandardMaterial({ color: 0x363D49, roughness: 0.4, metalness: 0.5 })
+      );
+      drawer.position.set(0.70, 0.25 + d * 0.21, 0);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.9), orangeGripMat);
+      handle.position.set(0.725, 0.28 + d * 0.21, 0);
+      leftToolGroup.add(drawer, handle);
+    }
+
+    // --- RIGHT SIDE WALL (x = 6.25): WORKBENCHES & COMPUTERS ---
+    const rightWallX = 6.25;
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9.5, 14.5), sideWallMat);
+    rightWall.position.set(rightWallX, 4.75, 0.65);
+    rightWall.receiveShadow = true;
+    labGroup.add(rightWall);
+
+    const rightBaseboard = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 14.5), baseboardMat);
+    rightBaseboard.position.set(rightWallX - 0.03, 0.12, 0.65);
+    labGroup.add(rightBaseboard);
+
+    const rightBenchGroup = new THREE.Group();
+    rightBenchGroup.position.set(rightWallX - 0.22, 0, -0.15);
+    labGroup.add(rightBenchGroup);
+
+    // Modular Engineering Workbenches along Right Wall
+    const benchTopMat = new THREE.MeshStandardMaterial({ color: 0xE7D7BE, roughness: 0.55, metalness: 0.05 });
+    const benchFrameMat = new THREE.MeshStandardMaterial({ color: 0x2B313B, roughness: 0.45, metalness: 0.55 });
+
+    const benchTop = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.07, 4.85), benchTopMat);
+    benchTop.position.set(-0.60, 0.92, 0);
+    benchTop.castShadow = true;
+    benchTop.receiveShadow = true;
+    rightBenchGroup.add(benchTop);
+
+    const lowerBenchShelf = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.05, 4.65), benchFrameMat);
+    lowerBenchShelf.position.set(-0.56, 0.24, 0);
+    rightBenchGroup.add(lowerBenchShelf);
+
+    [-2.25, -0.05, 2.25].forEach((lz) => {
+      [-1.12, -0.08].forEach((lx) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.90, 0.07), benchFrameMat);
+        leg.position.set(lx, 0.45, lz);
+        leg.castShadow = true;
+        rightBenchGroup.add(leg);
+      });
+    });
+
+    // Primary Dual-Monitor Computer Setup on Workbench (z = -0.45)
+    const pcStation = new THREE.Group();
+    pcStation.position.set(-0.48, 0.955, -0.45);
+    rightBenchGroup.add(pcStation);
+
+    const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.28), benchFrameMat);
+    standBase.position.set(0.18, 0.015, 0);
+    const standPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.46, 16), benchFrameMat);
+    standPost.position.set(0.22, 0.23, 0);
+    pcStation.add(standBase, standPost);
+
+    const cadScreenMat = new THREE.MeshBasicMaterial({ map: createScreenTexture('cad') });
+    const codeScreenMat = new THREE.MeshBasicMaterial({ map: createScreenTexture('code') });
+    const bezelMat = new THREE.MeshStandardMaterial({ color: 0x1A1E26, roughness: 0.35, metalness: 0.4 });
+
+    // Monitor 1 (CAD & Kinematics Display)
+    const mon1Group = new THREE.Group();
+    mon1Group.position.set(0.06, 0.42, -0.44);
+    mon1Group.rotation.y = 0.34;
+    const mon1Body = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 0.78), bezelMat);
+    mon1Body.castShadow = true;
+    const mon1Screen = new THREE.Mesh(new THREE.PlaneGeometry(0.73, 0.41), cadScreenMat);
+    mon1Screen.rotation.y = -Math.PI / 2;
+    mon1Screen.position.x = -0.022;
+    mon1Group.add(mon1Body, mon1Screen);
+    pcStation.add(mon1Group);
+
+    // Monitor 2 (Code & Telemetry Display)
+    const mon2Group = new THREE.Group();
+    mon2Group.position.set(0.06, 0.42, 0.38);
+    mon2Group.rotation.y = -0.22;
+    const mon2Body = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 0.78), bezelMat);
+    mon2Body.castShadow = true;
+    const mon2Screen = new THREE.Mesh(new THREE.PlaneGeometry(0.73, 0.41), codeScreenMat);
+    mon2Screen.rotation.y = -Math.PI / 2;
+    mon2Screen.position.x = -0.022;
+    mon2Group.add(mon2Body, mon2Screen);
+    pcStation.add(mon2Group);
+
+    // Desk Mat, Mechanical Keyboard & Mouse
+    const deskMat = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.008, 0.88),
+      new THREE.MeshStandardMaterial({ color: 0x2B313B, roughness: 0.85 })
+    );
+    deskMat.position.set(-0.28, 0.004, -0.02);
+    const keyboard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.022, 0.44),
+      new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.4 })
+    );
+    keyboard.position.set(-0.26, 0.018, -0.08);
+    const mouse = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.026, 0.065),
+      orangeGripMat
+    );
+    mouse.position.set(-0.26, 0.02, 0.26);
+    pcStation.add(deskMat, keyboard, mouse);
+
+    // Workstation Tower PC Case on Bench (z = -1.68)
+    const pcTower = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.52, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x1E232B, roughness: 0.35, metalness: 0.5 })
+    );
+    pcTower.position.set(-0.45, 1.215, -1.68);
+    pcTower.castShadow = true;
+    const towerLedStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.02, 0.42, 0.025),
+      new THREE.MeshBasicMaterial({ color: 0xFF5E00 })
+    );
+    towerLedStrip.position.set(-0.682, 1.215, -1.58);
+    rightBenchGroup.add(pcTower, towerLedStrip);
+
+    // Secondary Laptop & PLC Test Rig on Foreground End of Workbench (z = 1.25)
+    const laptopGroup = new THREE.Group();
+    laptopGroup.position.set(-0.52, 0.955, 1.25);
+    laptopGroup.rotation.y = 0.28;
+    const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.018, 0.40), chromeToolMat);
+    laptopBase.position.y = 0.009;
+    const laptopLidPivot = new THREE.Group();
+    laptopLidPivot.position.set(0.13, 0.018, 0);
+    laptopLidPivot.rotation.z = -0.26;
+    const laptopLid = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.26, 0.40), chromeToolMat);
+    laptopLid.position.set(0, 0.13, 0);
+    const laptopScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.37, 0.23),
+      new THREE.MeshBasicMaterial({ map: createScreenTexture('cad') })
+    );
+    laptopScreen.rotation.y = -Math.PI / 2;
+    laptopScreen.position.set(-0.009, 0.13, 0);
+    laptopLidPivot.add(laptopLid, laptopScreen);
+    laptopGroup.add(laptopBase, laptopLidPivot);
+    rightBenchGroup.add(laptopGroup);
+
+    // Compact PLC Controller Box & Pastel Mug beside Laptop
+    const plcBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.34), pastelBlueMat);
+    plcBox.position.set(-0.46, 1.015, 1.88);
+    plcBox.castShadow = true;
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.042, 0.10, 16), pastelYellowMat);
+    mug.position.set(-0.74, 1.005, 0.72);
+    rightBenchGroup.add(plcBox, mug);
+
+    // Wall-Mounted Engineering Schematic Board & Shelf above Right Workbench
+    const boardFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 1.15, 2.05),
+      new THREE.MeshStandardMaterial({ color: 0x2B313B, roughness: 0.4 })
+    );
+    boardFrame.position.set(-0.03, 2.48, -0.55);
+    const boardSurface = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.94, 1.04),
+      new THREE.MeshBasicMaterial({ map: createScreenTexture('whiteboard') })
+    );
+    boardSurface.rotation.y = -Math.PI / 2;
+    boardSurface.position.set(-0.065, 2.48, -0.55);
+    rightBenchGroup.add(boardFrame, boardSurface);
+
+    const rightWallShelf = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 1.65), shelfBoardMat);
+    rightWallShelf.position.set(-0.21, 2.85, 1.45);
+    rightWallShelf.castShadow = true;
+    rightBenchGroup.add(rightWallShelf);
+
+    [pastelBlueMat, orangeGripMat, pastelMintMat, pastelYellowMat].forEach((bMat, idx) => {
+      const binder = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.32, 0.08), bMat);
+      binder.position.set(-0.20, 3.04, 0.85 + idx * 0.11);
+      rightBenchGroup.add(binder);
+    });
+
+    // Overhead Pastel Gantry Frame spanning the Automation Cell
+    const gantryMat = new THREE.MeshStandardMaterial({ color: 0xCBD8E6, roughness: 0.45, metalness: 0.35 });
+    [-4.3, 4.3].forEach((gx) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.2, 0.24), gantryMat);
+      pillar.position.set(gx, 2.6, -2.5);
+      pillar.castShadow = true;
+      labGroup.add(pillar);
+    });
+    const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.28, 0.32), gantryMat);
+    crossBeam.position.set(0, 5.1, -2.5);
+    crossBeam.castShadow = true;
+    labGroup.add(crossBeam);
+
+    // Translucent Polycarbonate Safety Guard Panels (Rear Left & Right)
+    const glassPanelMat = new THREE.MeshPhysicalMaterial({
+      color: 0xDDF1FC,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.15,
+      metalness: 0.05
+    });
+    [-3.1, 3.1].forEach((px) => {
+      const guardGlass = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.65, 0.05), glassPanelMat);
+      guardGlass.position.set(px, 0.9, -2.5);
+      labGroup.add(guardGlass);
+
+      const guardRail = new THREE.Mesh(
+        new THREE.BoxGeometry(2.04, 0.08, 0.09),
+        new THREE.MeshStandardMaterial({ color: 0x64748B, roughness: 0.4, metalness: 0.5 })
+      );
+      guardRail.position.set(px, 1.74, -2.5);
+      labGroup.add(guardRail);
+    });
+
+    // Industrial Andon Status Tower Light on Left Gantry Pillar
+    const beaconStand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.6, 16),
+      new THREE.MeshStandardMaterial({ color: 0x334155 })
+    );
+    beaconStand.position.set(-4.3, 5.5, -2.5);
+    labGroup.add(beaconStand);
+
+    const beaconMintMat = new THREE.MeshStandardMaterial({
+      color: 0x34D399,
+      emissive: 0x10B981,
+      emissiveIntensity: 0.9,
+      roughness: 0.2
+    });
+    const beaconGreen = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 20), beaconMintMat);
+    beaconGreen.position.set(-4.3, 5.85, -2.5);
+    labGroup.add(beaconGreen);
+
+    const beaconAmberMat = new THREE.MeshStandardMaterial({
+      color: 0xFBBF24,
+      emissive: 0xF59E0B,
+      emissiveIntensity: 0.2,
+      roughness: 0.2
+    });
+    const beaconAmber = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 20), beaconAmberMat);
+    beaconAmber.position.set(-4.3, 6.04, -2.5);
+    labGroup.add(beaconAmber);
+
+    // --- ANIMATED REAR CONVEYOR BELT SYSTEM ---
+    const conveyorGroup = new THREE.Group();
+    conveyorGroup.position.set(-1.75, 0, -4.45);
+    labGroup.add(conveyorGroup);
+
+    const CONV_LEN = 6.5;
+    const CONV_H = 0.88;
+    const CONV_W = 0.95;
+
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x64748B, roughness: 0.4, metalness: 0.55 });
+    [-CONV_W * 0.5, CONV_W * 0.5].forEach((rz) => {
+      const sideRail = new THREE.Mesh(new THREE.BoxGeometry(CONV_LEN, 0.16, 0.07), railMat);
+      sideRail.position.set(0, CONV_H, rz);
+      sideRail.castShadow = true;
+      conveyorGroup.add(sideRail);
+    });
+
+    [-2.7, -0.9, 0.9, 2.7].forEach((lx) => {
+      [-0.38, 0.38].forEach((lz) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, CONV_H, 0.1), railMat);
+        leg.position.set(lx, CONV_H * 0.5, lz);
+        leg.castShadow = true;
+        conveyorGroup.add(leg);
+      });
+    });
+
+    const beltBed = new THREE.Mesh(
+      new THREE.BoxGeometry(CONV_LEN - 0.1, 0.1, CONV_W - 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+    );
+    beltBed.position.set(0, CONV_H, 0);
+    beltBed.receiveShadow = true;
+    conveyorGroup.add(beltBed);
+
+    const conveyorSlats = [];
+    const SLAT_COUNT = 26;
+    const slatGeo = new THREE.BoxGeometry(0.08, 0.02, CONV_W - 0.12);
+    const slatMat = new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.5 });
+    for (let i = 0; i < SLAT_COUNT; i++) {
+      const slat = new THREE.Mesh(slatGeo, slatMat);
+      slat.position.set(-CONV_LEN * 0.48 + (i / SLAT_COUNT) * (CONV_LEN * 0.96), CONV_H + 0.055, 0);
+      conveyorGroup.add(slat);
+      conveyorSlats.push(slat);
+    }
+
+    const endRollers = [];
+    [-CONV_LEN * 0.48, CONV_LEN * 0.48].forEach((rx) => {
+      const roller = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, CONV_W - 0.06, 20),
+        new THREE.MeshStandardMaterial({ color: 0xFF5E00, roughness: 0.35 })
+      );
+      roller.rotation.x = Math.PI / 2;
+      roller.position.set(rx, CONV_H, 0);
+      conveyorGroup.add(roller);
+      endRollers.push(roller);
+    });
+
+    const sensorArch = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.65, CONV_W + 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4 })
+    );
+    sensorArch.position.set(0.4, CONV_H + 0.32, 0);
+    conveyorGroup.add(sensorArch);
+
+    const sensorLedMat = new THREE.MeshStandardMaterial({
+      color: 0x38BDF8,
+      emissive: 0x0284C7,
+      emissiveIntensity: 0.8
+    });
+    const sensorLed = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), sensorLedMat);
+    sensorLed.position.set(0.4, CONV_H + 0.68, 0);
+    conveyorGroup.add(sensorLed);
+
+    const conveyorTotes = [];
+    const toteColors = [0xB8E0F6, 0xFDE8A6, 0xBCEAD5, 0xDFD3F8];
+    for (let i = 0; i < 4; i++) {
+      const toteGroup = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.34, 0.46),
+        new THREE.MeshStandardMaterial({ color: toteColors[i], roughness: 0.4 })
+      );
+      box.position.y = 0.17;
+      box.castShadow = true;
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.08, 0.32),
+        new THREE.MeshStandardMaterial({ color: 0xFF5E00, roughness: 0.35 })
+      );
+      cap.position.y = 0.37;
+      toteGroup.add(box, cap);
+
+      const startX = -CONV_LEN * 0.44 + i * (CONV_LEN * 0.22);
+      toteGroup.position.set(startX, CONV_H + 0.06, 0);
+      conveyorGroup.add(toteGroup);
+      conveyorTotes.push(toteGroup);
+    }
+
+    // --- ANIMATED SPARKING CALIBRATION / WELDING CELL (RIGHT BACKGROUND BAY) ---
+    const sparkCellGroup = new THREE.Group();
+    sparkCellGroup.position.set(3.35, 0, -4.35);
+    labGroup.add(sparkCellGroup);
+
+    const cellTable = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 0.9, 1.35),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.4 })
+    );
+    cellTable.position.y = 0.45;
+    cellTable.castShadow = true;
+    cellTable.receiveShadow = true;
+    sparkCellGroup.add(cellTable);
+
+    const anvilBlock = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.18, 0.55),
+      new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.35, metalness: 0.7 })
+    );
+    anvilBlock.position.set(0, 0.99, 0);
+    sparkCellGroup.add(anvilBlock);
+
+    // Torch Arm Pillar & Nozzle
+    const torchPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.10, 1.05, 16),
+      new THREE.MeshStandardMaterial({ color: 0x2B2F36, roughness: 0.4, metalness: 0.5 })
+    );
+    torchPillar.position.set(0.45, 1.42, -0.25);
+    sparkCellGroup.add(torchPillar);
+
+    const torchArm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.11, 0.11),
+      new THREE.MeshStandardMaterial({ color: 0xFF5E00, roughness: 0.35 })
+    );
+    torchArm.position.set(0.22, 1.82, -0.12);
+    torchArm.rotation.z = 0.32;
+    torchArm.rotation.y = 0.25;
+    sparkCellGroup.add(torchArm);
+
+    const torchNozzle = new THREE.Mesh(
+      new THREE.ConeGeometry(0.045, 0.24, 14),
+      chromeToolMat
+    );
+    torchNozzle.position.set(0.02, 1.38, 0.02);
+    torchNozzle.rotation.x = Math.PI;
+    sparkCellGroup.add(torchNozzle);
+
+    // Dynamic Spark Light & Particle Pool
+    const sparkPointLight = new THREE.PointLight(0xFF9E2C, 0, 5.5);
+    sparkPointLight.position.set(3.35, 1.25, -4.33);
+    scene.add(sparkPointLight);
+
+    const sparkArcGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xFFF3B0, transparent: true, opacity: 0 })
+    );
+    sparkArcGlow.position.set(0.02, 1.12, 0.02);
+    sparkCellGroup.add(sparkArcGlow);
+
+    const SPARK_COUNT = 34;
+    const sparkGeo = new THREE.SphereGeometry(0.024, 6, 6);
+    const sparkParticles = [];
+    for (let i = 0; i < SPARK_COUNT; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xFFBE3B : 0xFF6B00,
+        transparent: true,
+        opacity: 0
+      });
+      const mesh = new THREE.Mesh(sparkGeo, mat);
+      mesh.visible = false;
+      sparkCellGroup.add(mesh);
+      sparkParticles.push({
+        mesh,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 0.45
+      });
+    }
+
+    let sparkBurstTimer = 0.6;
+    let sparkBurstActive = 0;
+
+    function emitSparkBurst(count = 14) {
+      let spawned = 0;
+      for (let i = 0; i < sparkParticles.length && spawned < count; i++) {
+        const p = sparkParticles[i];
+        if (p.life <= 0) {
+          p.mesh.position.set(
+            (Math.random() - 0.5) * 0.08,
+            1.11,
+            (Math.random() - 0.5) * 0.08
+          );
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.1 + Math.random() * 2.1;
+          p.vel.set(
+            Math.cos(angle) * speed,
+            1.6 + Math.random() * 2.4,
+            Math.sin(angle) * speed
+          );
+          p.maxLife = 0.28 + Math.random() * 0.34;
+          p.life = p.maxLife;
+          p.mesh.visible = true;
+          p.mesh.material.opacity = 1;
+          spawned++;
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 4. KUKA-INSPIRED 6-AXIS ORANGE ROBOT ARM
+     * ============================================================================
+     */
+    const kukaOrangeMat = new THREE.MeshStandardMaterial({
+      color: 0xFF5E00,
+      roughness: 0.32,
+      metalness: 0.18
+    });
+    const kukaDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x262B33,
+      roughness: 0.42,
+      metalness: 0.55
+    });
+    const kukaSilverMat = new THREE.MeshStandardMaterial({
+      color: 0xE2E8F0,
+      roughness: 0.25,
+      metalness: 0.8
+    });
+
+    const robotRoot = new THREE.Group();
+    robotRoot.position.set(0, 0, -0.55);
+    scene.add(robotRoot);
+
+    // Pedestal & Base Plate
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, 0.36, 32), kukaDarkMat);
+    pedestal.position.y = 0.18;
+    pedestal.castShadow = true;
+    pedestal.receiveShadow = true;
+    robotRoot.add(pedestal);
+
+    const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.68, 0.14, 32), kukaOrangeMat);
+    baseRing.position.y = 0.43;
+    baseRing.castShadow = true;
+    robotRoot.add(baseRing);
+
+    // Axis 1: Rotating Turret (baseYaw)
+    const baseYawGroup = new THREE.Group();
+    baseYawGroup.position.y = 0.50;
+    robotRoot.add(baseYawGroup);
+
+    const turretBody = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 0.52, 28), kukaOrangeMat);
+    turretBody.position.y = 0.26;
+    turretBody.castShadow = true;
+    baseYawGroup.add(turretBody);
+
+    const shoulderDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.72, 24), kukaDarkMat);
+    shoulderDrum.rotation.z = Math.PI / 2;
+    shoulderDrum.position.set(0, 0.52, 0.06);
+    shoulderDrum.castShadow = true;
+    baseYawGroup.add(shoulderDrum);
+
+    // Axis 2: Lower Arm (shoulderPitch)
+    const L1 = 2.05;
+    const shoulderGroup = new THREE.Group();
+    shoulderGroup.position.set(0, 0.52, 0.06);
+    baseYawGroup.add(shoulderGroup);
+
+    const lowerArmBeam = new THREE.Mesh(new THREE.BoxGeometry(0.34, L1, 0.38), kukaOrangeMat);
+    lowerArmBeam.position.y = L1 * 0.5;
+    lowerArmBeam.castShadow = true;
+    shoulderGroup.add(lowerArmBeam);
+
+    const armStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.35, 0.45, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.4 })
+    );
+    armStripe.position.set(0, L1 * 0.52, 0);
+    shoulderGroup.add(armStripe);
+
+    const elbowDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.62, 24), kukaDarkMat);
+    elbowDrum.rotation.z = Math.PI / 2;
+    elbowDrum.position.y = L1;
+    elbowDrum.castShadow = true;
+    shoulderGroup.add(elbowDrum);
+
+    // Axis 3: Upper Forearm (elbowPitch)
+    const L2 = 1.92;
+    const elbowGroup = new THREE.Group();
+    elbowGroup.position.set(0, L1, 0);
+    shoulderGroup.add(elbowGroup);
+
+    const elbowHousing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.46), kukaOrangeMat);
+    elbowHousing.position.set(0, 0.12, 0.08);
+    elbowHousing.castShadow = true;
+    elbowGroup.add(elbowHousing);
+
+    const forearmTube = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.21, L2, 20), kukaOrangeMat);
+    forearmTube.rotation.x = Math.PI / 2;
+    forearmTube.position.set(0, 0.12, L2 * 0.5);
+    forearmTube.castShadow = true;
+    elbowGroup.add(forearmTube);
+
+    // Axis 4/5: Wrist Assembly (wristPitch)
+    const wristGroup = new THREE.Group();
+    wristGroup.position.set(0, 0.12, L2);
+    elbowGroup.add(wristGroup);
+
+    const wristJoint = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 20), kukaDarkMat);
+    wristJoint.castShadow = true;
+    wristGroup.add(wristJoint);
+
+    const toolFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 20), kukaSilverMat);
+    toolFlange.position.y = -0.18;
+    wristGroup.add(toolFlange);
+
+    // Pneumatic Parallel Gripper Assembly
+    const gripperBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.26), kukaDarkMat);
+    gripperBase.position.y = -0.28;
+    gripperBase.castShadow = true;
+    wristGroup.add(gripperBase);
+
+    const jawGeo = new THREE.BoxGeometry(0.06, 0.34, 0.22);
+    const leftJaw = new THREE.Mesh(jawGeo, kukaSilverMat);
+    leftJaw.position.set(-0.24, -0.48, 0);
+    leftJaw.castShadow = true;
+
+    const rightJaw = new THREE.Mesh(jawGeo, kukaSilverMat);
+    rightJaw.position.set(0.24, -0.48, 0);
+    rightJaw.castShadow = true;
+
+    wristGroup.add(leftJaw, rightJaw);
+
+    // Attachment Anchor right between the gripper jaws
+    const toolTipAnchor = new THREE.Object3D();
+    toolTipAnchor.position.set(0, -0.88, 0);
+    wristGroup.add(toolTipAnchor);
+
+    // Initial Neutral Home Pose
+    const homePose = {
+      yaw: 0,
+      shoulder: -0.32,
+      elbow: 0.78,
+      wrist: -0.46,
+      jawSpread: 0.62
+    };
+
+    const currentPose = { ...homePose };
+    let pickupStartPose = { ...homePose };
+    let returnStartPose = { ...homePose };
+
+    function applyRobotPose(pose) {
+      baseYawGroup.rotation.y = pose.yaw;
+      shoulderGroup.rotation.x = pose.shoulder;
+      elbowGroup.rotation.x = pose.elbow;
+      wristGroup.rotation.x = pose.wrist;
+      leftJaw.position.x = -pose.jawSpread;
+      rightJaw.position.x = pose.jawSpread;
+      robotRoot.updateMatrixWorld(true);
+    }
+    applyRobotPose(currentPose);
+
+    function lerpPose(out, a, b, t) {
+      out.yaw = THREE.MathUtils.lerp(a.yaw, b.yaw, t);
+      out.shoulder = THREE.MathUtils.lerp(a.shoulder, b.shoulder, t);
+      out.elbow = THREE.MathUtils.lerp(a.elbow, b.elbow, t);
+      out.wrist = THREE.MathUtils.lerp(a.wrist, b.wrist, t);
+      out.jawSpread = THREE.MathUtils.lerp(a.jawSpread, b.jawSpread, t);
+    }
+
+    // Exact 2-Link Planar IK solver accounting for elbow-to-wrist offset (0.12, L2)
+    const L2_EFF = Math.hypot(L2, 0.12);
+    const L2_DELTA = Math.atan2(0.12, L2);
+
+    function computeIKForGripperTarget(targetWorldPos, jawSpread = 0.62) {
+      const localTarget = targetWorldPos.clone().sub(robotRoot.position);
+      const yaw = Math.atan2(localTarget.x, localTarget.z);
+      const horizDist = Math.hypot(localTarget.x, localTarget.z);
+
+      // Wrist pivot sits 0.88 above toolTipAnchor when wrist points straight down
+      const wristY = (localTarget.y + 0.88) - 1.02; // relative to shoulder pivot (y = 1.02)
+      const wristR = Math.max(0.35, horizDist - 0.06);
+
+      const maxReach = (L1 + L2_EFF) * 0.98;
+      const dist = Math.min(maxReach, Math.hypot(wristR, wristY));
+
+      const sinGamma = THREE.MathUtils.clamp(
+        (dist * dist - L1 * L1 - L2_EFF * L2_EFF) / (2 * L1 * L2_EFF),
+        -0.98,
+        0.98
+      );
+      const gamma = Math.asin(sinGamma);
+
+      const A = L1 + L2_EFF * Math.sin(gamma);
+      const B = L2_EFF * Math.cos(gamma);
+
+      const shoulderPitch = Math.atan2(wristR, wristY) - Math.atan2(B, A);
+      const elbowPitch = L2_DELTA - gamma;
+      const wristPitch = -(shoulderPitch + elbowPitch);
+
+      return {
+        yaw,
+        shoulder: shoulderPitch,
+        elbow: elbowPitch,
+        wrist: wristPitch,
+        jawSpread
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 5. FOUR LARGE HIGH-VISIBILITY LABELED PASTEL CUBES
+     * ============================================================================
+     */
+    const CUBE_SIZE = 1.08;
+    const cubeSlots = [
+      new THREE.Vector3(-2.55, CUBE_SIZE * 0.5, 2.45),
+      new THREE.Vector3(-0.85, CUBE_SIZE * 0.5, 2.45),
+      new THREE.Vector3(0.85, CUBE_SIZE * 0.5, 2.45),
+      new THREE.Vector3(2.55, CUBE_SIZE * 0.5, 2.45)
+    ];
+
+    function createCubeFaceTexture(cubeData, lang, variant = 'front') {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Pastel base fill
+      ctx.fillStyle = cubeData.pastelHex;
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle inner border frame
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(18, 18, size - 36, size - 36);
+
+      ctx.strokeStyle = cubeData.accentHex;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(32, 32, size - 64, size - 64);
+
+      // Top Badge Pill
+      ctx.fillStyle = '#1E242B';
+      ctx.beginPath();
+      ctx.roundRect(54, 54, 152, 46, 14);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 24px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`UNIT ${cubeData.index}`, 130, 78);
+
+      // KUKA Orange Corner Dot
+      ctx.fillStyle = '#FF5E00';
+      ctx.beginPath();
+      ctx.arc(432, 77, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Main Section Title
+      const titleText = cubeData.title[lang] || cubeData.title.en;
+      ctx.fillStyle = '#0F172A';
+      ctx.font = titleText.length > 11 ? '800 50px "Inter", sans-serif' : '800 58px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(titleText, size / 2, variant === 'top' ? 245 : 258);
+
+      // Subtitle / Prompt Line
+      const subText = cubeData.subtitle[lang] || cubeData.subtitle.en;
+      ctx.fillStyle = cubeData.accentHex;
+      ctx.font = '700 26px "Inter", sans-serif';
+      ctx.fillText(subText, size / 2, variant === 'top' ? 320 : 332);
+
+      // Bottom Accent Bar
+      ctx.fillStyle = cubeData.accentHex;
+      ctx.beginPath();
+      ctx.roundRect(146, 412, 220, 12, 6);
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    const cubeMeshes = [];
+    const padGlowRings = [];
+
+    CV_DATA.cubes.forEach((cubeData, idx) => {
+      const slotPos = cubeSlots[idx];
+
+      // Docking Pad Base & Glowing Ring on Floor
+      const padBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.68, 0.74, 0.04, 32),
+        new THREE.MeshStandardMaterial({ color: 0x333B46, roughness: 0.5, metalness: 0.4 })
+      );
+      padBase.position.set(slotPos.x, 0.02, slotPos.z);
+      padBase.receiveShadow = true;
+      labGroup.add(padBase);
+
+      const glowRingMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(cubeData.pastelHex),
+        transparent: true,
+        opacity: 0.85
+      });
+      const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.78, 36), glowRingMat);
+      glowRing.rotation.x = -Math.PI / 2;
+      glowRing.position.set(slotPos.x, 0.008, slotPos.z);
+      labGroup.add(glowRing);
+      padGlowRings.push(glowRing);
+
+      // 6-Sided Cube Materials (Front = +Z, Top = +Y)
+      const sideMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(cubeData.pastelHex),
+        roughness: 0.35,
+        metalness: 0.06
+      });
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: createCubeFaceTexture(cubeData, currentLang, 'front'),
+        roughness: 0.32,
+        metalness: 0.05
+      });
+      const topMat = new THREE.MeshStandardMaterial({
+        map: createCubeFaceTexture(cubeData, currentLang, 'top'),
+        roughness: 0.32,
+        metalness: 0.05
+      });
+
+      const materials = [
+        sideMat, // +X
+        sideMat, // -X
+        topMat,  // +Y (Top)
+        sideMat, // -Y
+        frontMat,// +Z (Front facing viewer)
+        sideMat  // -Z
+      ];
+
+      const cubeMesh = new THREE.Mesh(new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE), materials);
+      cubeMesh.position.copy(slotPos);
+      cubeMesh.castShadow = true;
+      cubeMesh.receiveShadow = true;
+      cubeMesh.userData = { cubeIndex: idx };
+
+      scene.add(cubeMesh);
+      cubeMeshes.push(cubeMesh);
+    });
+
+    function refreshAllCubeTextures() {
+      CV_DATA.cubes.forEach((cubeData, idx) => {
+        const mesh = cubeMeshes[idx];
+        if (!mesh) return;
+        const oldTop = mesh.material[2].map;
+        const oldFront = mesh.material[4].map;
+        mesh.material[2].map = createCubeFaceTexture(cubeData, currentLang, 'top');
+        mesh.material[4].map = createCubeFaceTexture(cubeData, currentLang, 'front');
+        mesh.material[2].needsUpdate = true;
+        mesh.material[4].needsUpdate = true;
+        if (oldTop) oldTop.dispose();
+        if (oldFront) oldFront.dispose();
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 6. INTERACTION, RAYCASTING & FULL-SCREEN SINGLE-FACE READER
+     * ============================================================================
+     */
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function updatePointerCoords(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (appState !== 'IDLE') {
+        hoveredCubeIndex = -1;
+        document.body.style.cursor = 'default';
+        return;
+      }
+      updatePointerCoords(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(cubeMeshes, false);
+      if (hits.length > 0) {
+        hoveredCubeIndex = hits[0].object.userData.cubeIndex;
+        document.body.style.cursor = 'pointer';
+      } else {
+        hoveredCubeIndex = -1;
+        document.body.style.cursor = 'default';
+      }
+    });
+
+    renderer.domElement.addEventListener('click', (e) => {
+      if (appState !== 'IDLE') return;
+      updatePointerCoords(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(cubeMeshes, false);
+      if (hits.length > 0) {
+        triggerCubePickup(hits[0].object.userData.cubeIndex);
+      }
+    });
+
+    function triggerCubePickup(index) {
+      if (appState !== 'IDLE' || index < 0 || index >= cubeMeshes.length) return;
+      activeCubeIndex = index;
+      pickupStartPose = { ...currentPose };
+      appState = 'PICKING';
+      animProgress = 0;
+      hoveredCubeIndex = -1;
+      document.body.style.cursor = 'default';
+      updateUIText();
+    }
+
+    function triggerCubeReturn() {
+      if (appState !== 'READING' || activeCubeIndex < 0) return;
+      readerOverlay.classList.remove('active');
+      returnStartPose = { ...currentPose };
+      appState = 'RETURNING';
+      animProgress = 0;
+      updateUIText();
+    }
+
+    putBackBtn.addEventListener('click', triggerCubeReturn);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!jsonModal.classList.contains('hidden')) {
+          closeJsonModal();
+        } else if (appState === 'READING') {
+          triggerCubeReturn();
+        }
+      }
+    });
+
+    function openCubeReader(index) {
+      const cube = CV_DATA.cubes[index];
+      if (!cube) return;
+      const langData = cube.content[currentLang] || cube.content.en;
+      const uiStrings = CV_DATA.ui[currentLang];
+
+      readerOverlay.style.backgroundColor = cube.pastelHex;
+      readerCubeBadge.textContent = `${uiStrings.unitLabel} ${cube.index}`;
+      readerCubeBadge.style.backgroundColor = cube.accentHex;
+      readerCubeTitle.textContent = cube.title[currentLang] || cube.title.en;
+      putBackLabel.textContent = uiStrings.putBack;
+
+      let html = '';
+
+      if (cube.id === 'profile') {
+        html = `
+          <div class="bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-sm border border-white">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+              <img src="${currentAvatarSrc}" alt="Lucas Bosnjak"
+                   class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover object-top ring-4 ring-white shadow-md shrink-0 bg-slate-100" />
+              <div>
+                <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">${langData.headline}</h3>
+                <p class="text-slate-700 text-sm sm:text-base leading-relaxed mt-2">${langData.summary}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-sm border border-white">
+            <h4 class="text-sm font-mono font-bold uppercase tracking-wider mb-4" style="color:${cube.accentHex}">
+              ${langData.focusTitle}
+            </h4>
+            <div class="flex flex-wrap gap-2.5">
+              ${langData.focusTags.map(tag => `
+                <span class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900/5 text-slate-800 border border-slate-900/10">
+                  ${tag}
+                </span>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-sm border border-white">
+            <h4 class="text-sm font-mono font-bold uppercase tracking-wider mb-4" style="color:${cube.accentHex}">
+              ${langData.languagesTitle}
+            </h4>
+            <div class="space-y-4">
+              ${langData.languages.map(lang => `
+                <div>
+                  <div class="flex justify-between items-center text-sm font-bold text-slate-800 mb-1.5">
+                    <span>${lang.name}</span>
+                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-900/5 text-slate-600">${lang.level}</span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-500" style="width:${lang.percent}%; background-color:${cube.accentHex}"></div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-sm border border-white flex flex-wrap items-center justify-between gap-4">
+            <h4 class="text-sm font-mono font-bold uppercase tracking-wider" style="color:${cube.accentHex}">
+              ${langData.linksTitle}
+            </h4>
+            <div class="flex flex-wrap gap-3">
+              <a href="${CV_DATA.meta.github}" target="_blank" rel="noopener noreferrer"
+                 class="px-4 py-2.5 rounded-xl bg-slate-900 text-white hover:bg-[#FF5E00] transition-colors text-xs sm:text-sm font-bold">
+                GitHub →
+              </a>
+              <a href="${CV_DATA.meta.linkedin}" target="_blank" rel="noopener noreferrer"
+                 class="px-4 py-2.5 rounded-xl bg-[#0A66C2] text-white hover:opacity-90 transition-opacity text-xs sm:text-sm font-bold">
+                LinkedIn →
+              </a>
+            </div>
+          </div>
+        `;
+      } else if (cube.id === 'education') {
+        html = `
+          <div class="space-y-4">
+            ${langData.degrees.map(deg => `
+              <div class="bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-sm border border-white">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">${deg.institution}</h3>
+                  <span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-900/5 text-slate-700">${deg.period}</span>
+                </div>
+                <p class="text-sm sm:text-base font-bold text-slate-800">${deg.program}</p>
+                <p class="text-xs sm:text-sm font-semibold mt-0.5" style="color:${cube.accentHex}">${deg.major}</p>
+                <div class="inline-block mt-3 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-900">
+                  ${deg.highlight}
+                </div>
+                ${deg.description ? `<p class="text-slate-700 text-sm leading-relaxed mt-3">${deg.description}</p>` : ''}
+                ${deg.grades ? `
+                  <ul class="mt-3 space-y-1.5 text-sm text-slate-700 list-disc list-inside">
+                    ${deg.grades.map(g => `<li>${g}</li>`).join('')}
+                  </ul>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-sm border border-white">
+            <h4 class="text-sm font-mono font-bold uppercase tracking-wider mb-4" style="color:${cube.accentHex}">
+              ${langData.independentTitle}
+            </h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              ${langData.independentCourses.map(c => `
+                <div class="p-4 rounded-2xl bg-slate-900/5 border border-slate-900/10">
+                  <div class="text-xs font-mono font-bold uppercase tracking-wide" style="color:${cube.accentHex}">${c.provider}</div>
+                  <div class="text-sm font-bold text-slate-900 mt-1.5 leading-snug">${c.course}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (cube.id === 'experience') {
+        html = `
+          <div class="space-y-4">
+            ${langData.roles.map(role => `
+              <div class="bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-sm border border-white">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">${role.role}</h3>
+                  <span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-900/5 text-slate-700">${role.period}</span>
+                </div>
+                <p class="text-sm font-bold mb-3" style="color:${cube.accentHex}">${role.organization}</p>
+                <ul class="space-y-2 text-sm text-slate-700 leading-relaxed">
+                  ${role.bullets.map(b => `
+                    <li class="flex items-start gap-2.5">
+                      <span class="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style="background-color:${cube.accentHex}"></span>
+                      <span>${b}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (cube.id === 'certifications') {
+        html = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${langData.items.map(item => `
+              <div class="bg-white/85 backdrop-blur-md rounded-3xl p-6 shadow-sm border border-white flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-900/5" style="color:${cube.accentHex}">
+                      ${item.issuer}
+                    </span>
+                    <span class="text-xs font-mono text-slate-500">${item.date}</span>
+                  </div>
+                  <h3 class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug mt-2">${item.title}</h3>
+                  <p class="text-sm text-slate-700 leading-relaxed mt-2">${item.description}</p>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      readerContentBody.innerHTML = html;
+      readerOverlay.classList.add('active');
+    }
+
+    /**
+     * ============================================================================
+     * 7. LANGUAGE SWITCHER & JSON EDITOR MODAL
+     * ============================================================================
+     */
+    const langEnBtn = document.getElementById('lang-en-btn');
+    const langFiBtn = document.getElementById('lang-fi-btn');
+    const readerLangEn = document.getElementById('reader-lang-en');
+    const readerLangFi = document.getElementById('reader-lang-fi');
+
+    function updateUIText() {
+      const ui = CV_DATA.ui[currentLang];
+      headerSubtitle.textContent = ui.subtitle;
+      putBackLabel.textContent = ui.putBack;
+
+      if (appState === 'PICKING') {
+        instructionText.textContent = ui.instructionPicking;
+      } else if (appState === 'RETURNING') {
+        instructionText.textContent = ui.instructionReturning;
+      } else {
+        instructionText.textContent = ui.instructionIdle;
+      }
+
+      const activeClasses = ['bg-[#FF5E00]', 'text-white', 'shadow-sm'];
+      const inactiveClasses = ['text-slate-700', 'hover:text-slate-900'];
+
+      [
+        [langEnBtn, currentLang === 'en'],
+        [langFiBtn, currentLang === 'fi'],
+        [readerLangEn, currentLang === 'en'],
+        [readerLangFi, currentLang === 'fi']
+      ].forEach(([btn, isActive]) => {
+        if (isActive) {
+          btn.classList.add(...activeClasses);
+          btn.classList.remove(...inactiveClasses);
+        } else {
+          btn.classList.remove(...activeClasses);
+          btn.classList.add(...inactiveClasses);
+        }
+      });
+    }
+
+    function setLanguage(lang) {
+      if (lang === currentLang) return;
+      currentLang = lang;
+      updateUIText();
+      refreshAllCubeTextures();
+      if (appState === 'READING' && activeCubeIndex >= 0) {
+        openCubeReader(activeCubeIndex);
+      }
+    }
+
+    langEnBtn.addEventListener('click', () => setLanguage('en'));
+    langFiBtn.addEventListener('click', () => setLanguage('fi'));
+    readerLangEn.addEventListener('click', () => setLanguage('en'));
+    readerLangFi.addEventListener('click', () => setLanguage('fi'));
+
+    // JSON Quick-Edit Modal
+    const jsonModal = document.getElementById('json-modal');
+    const openJsonBtn = document.getElementById('open-json-btn');
+    const closeJsonBtn = document.getElementById('close-json-btn');
+    const jsonPreviewCode = document.getElementById('json-preview-code');
+    const copyJsonBtn = document.getElementById('copy-json-btn');
+    const copyFeedback = document.getElementById('copy-feedback');
+
+    openJsonBtn.addEventListener('click', () => {
+      jsonPreviewCode.textContent = `const CV_DATA = ${JSON.stringify(CV_DATA, null, 2)};`;
+      jsonModal.classList.remove('hidden');
+      jsonModal.classList.add('flex');
+    });
+
+    function closeJsonModal() {
+      jsonModal.classList.add('hidden');
+      jsonModal.classList.remove('flex');
+    }
+
+    closeJsonBtn.addEventListener('click', closeJsonModal);
+    jsonModal.addEventListener('click', (e) => {
+      if (e.target === jsonModal) closeJsonModal();
+    });
+
+    copyJsonBtn.addEventListener('click', () => {
+      const textArea = document.createElement('textarea');
+      textArea.value = jsonPreviewCode.textContent;
+      textArea.style.position = 'fixed';
+      textArea.style.opacity = '0';
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        copyFeedback.style.opacity = '1';
+        setTimeout(() => { copyFeedback.style.opacity = '0'; }, 2200);
+      } catch (_) {}
+      document.body.removeChild(textArea);
+    });
+
+    /**
+     * ============================================================================
+     * 8. MAIN ANIMATION LOOP (ROBOT KINEMATICS, CONVEYOR & SPARKS)
+     * ============================================================================
+     */
+    const clock = new THREE.Clock();
+    const tempVec = new THREE.Vector3();
+    const tipWorldPos = new THREE.Vector3();
+    const cameraFrontTarget = new THREE.Vector3();
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // 1. Animate Conveyor Belt Slats, Rollers, Totes & Optical Sensor LED
+      const beltSpeed = 0.72;
+      conveyorSlats.forEach((slat) => {
+        slat.position.x += beltSpeed * dt;
+        if (slat.position.x > CONV_LEN * 0.48) {
+          slat.position.x -= CONV_LEN * 0.96;
+        }
+      });
+
+      endRollers.forEach((roller) => {
+        roller.rotation.y -= beltSpeed * dt * 8;
+      });
+
+      let toteAtSensor = false;
+      conveyorTotes.forEach((tote) => {
+        tote.position.x += beltSpeed * dt;
+        if (tote.position.x > CONV_LEN * 0.44) {
+          tote.position.x -= CONV_LEN * 0.88;
+        }
+        if (Math.abs(tote.position.x - 0.4) < 0.35) {
+          toteAtSensor = true;
+        }
+      });
+
+      sensorLedMat.color.setHex(toteAtSensor ? 0xFF5E00 : 0x38BDF8);
+      sensorLedMat.emissive.setHex(toteAtSensor ? 0xFF5E00 : 0x0284C7);
+      sensorLedMat.emissiveIntensity = toteAtSensor ? 1.8 : 0.7;
+
+      // 2. Animate Periodic Sparking Calibration Cell
+      sparkBurstTimer -= dt;
+      if (sparkBurstTimer <= 0) {
+        sparkBurstTimer = 1.9 + Math.random() * 1.4;
+        sparkBurstActive = 0.42;
+        emitSparkBurst(16);
+      }
+
+      if (sparkBurstActive > 0) {
+        sparkBurstActive -= dt;
+        if (Math.random() < 0.45) emitSparkBurst(4);
+        const flicker = 1.4 + Math.random() * 2.2;
+        sparkPointLight.intensity = flicker;
+        sparkArcGlow.material.opacity = 0.75 + Math.random() * 0.25;
+        sparkArcGlow.scale.setScalar(0.8 + Math.random() * 0.6);
+      } else {
+        sparkPointLight.intensity = Math.max(0, sparkPointLight.intensity - dt * 12);
+        sparkArcGlow.material.opacity = Math.max(0, sparkArcGlow.material.opacity - dt * 8);
+      }
+
+      sparkParticles.forEach((p) => {
+        if (p.life > 0) {
+          p.life -= dt;
+          p.vel.y -= 6.8 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          if (p.mesh.position.y < 1.09) {
+            p.mesh.position.y = 1.09;
+            p.vel.y *= -0.35;
+            p.vel.x *= 0.7;
+            p.vel.z *= 0.7;
+          }
+          p.mesh.material.opacity = Math.max(0, p.life / p.maxLife);
+          if (p.life <= 0) {
+            p.mesh.visible = false;
+          }
+        }
+      });
+
+      // 3. Animate Idle Cube Hover & Docking Pad Glow
+      cubeMeshes.forEach((mesh, idx) => {
+        const slot = cubeSlots[idx];
+        const isHovered = appState === 'IDLE' && hoveredCubeIndex === idx;
+        if (appState === 'IDLE' || idx !== activeCubeIndex) {
+          const targetY = slot.y + (isHovered ? 0.14 : 0);
+          mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, slot.x, 0.16);
+          mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, targetY, 0.16);
+          mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, slot.z, 0.16);
+          mesh.rotation.set(0, 0, 0);
+          mesh.scale.setScalar(THREE.MathUtils.lerp(mesh.scale.x, isHovered ? 1.04 : 1.0, 0.16));
+        }
+        padGlowRings[idx].material.opacity = isHovered ? 1.0 : 0.65;
+      });
+
+      // 4. Robot Arm State Machine (IDLE -> PICKING -> READING -> RETURNING -> IDLE)
+      if (appState === 'IDLE') {
+        const idleTarget = {
+          yaw: Math.sin(elapsed * 0.55) * 0.12,
+          shoulder: homePose.shoulder + Math.sin(elapsed * 1.1) * 0.025,
+          elbow: homePose.elbow + Math.cos(elapsed * 1.1) * 0.03,
+          wrist: homePose.wrist - Math.sin(elapsed * 1.1) * 0.02,
+          jawSpread: homePose.jawSpread
+        };
+        currentPose.yaw = THREE.MathUtils.lerp(currentPose.yaw, idleTarget.yaw, 0.08);
+        currentPose.shoulder = THREE.MathUtils.lerp(currentPose.shoulder, idleTarget.shoulder, 0.08);
+        currentPose.elbow = THREE.MathUtils.lerp(currentPose.elbow, idleTarget.elbow, 0.08);
+        currentPose.wrist = THREE.MathUtils.lerp(currentPose.wrist, idleTarget.wrist, 0.08);
+        currentPose.jawSpread = THREE.MathUtils.lerp(currentPose.jawSpread, idleTarget.jawSpread, 0.12);
+        applyRobotPose(currentPose);
+
+      } else if (appState === 'PICKING' && activeCubeIndex >= 0) {
+        animProgress = Math.min(1, animProgress + dt * 0.58);
+        const cubeMesh = cubeMeshes[activeCubeIndex];
+        const slot = cubeSlots[activeCubeIndex];
+
+        const approachPos = new THREE.Vector3(slot.x, slot.y + 0.78, slot.z);
+        const liftPos = new THREE.Vector3(slot.x * 0.65, slot.y + 1.25, slot.z - 0.15);
+        const presentPos = new THREE.Vector3(slot.x * 0.25, 2.55, 2.35);
+
+        const approachIK = computeIKForGripperTarget(approachPos, 0.64);
+        const graspIK = computeIKForGripperTarget(slot, 0.64);
+        const liftIK = computeIKForGripperTarget(liftPos, 0.54);
+        const presentIK = computeIKForGripperTarget(presentPos, 0.54);
+
+        if (animProgress < 0.26) {
+          // Phase 1A: Swing smoothly above the target cube with open jaws
+          const p = easeInOutCubic(animProgress / 0.26);
+          lerpPose(currentPose, pickupStartPose, approachIK, p);
+          applyRobotPose(currentPose);
+          cubeMesh.position.copy(slot);
+          cubeMesh.rotation.set(0, 0, 0);
+          cubeMesh.scale.setScalar(1.0);
+
+        } else if (animProgress < 0.44) {
+          // Phase 1B: Lower gripper straight down onto the cube
+          const p = easeInOutCubic((animProgress - 0.26) / 0.18);
+          lerpPose(currentPose, approachIK, graspIK, p);
+          applyRobotPose(currentPose);
+          cubeMesh.position.copy(slot);
+          cubeMesh.rotation.set(0, 0, 0);
+          cubeMesh.scale.setScalar(1.0);
+
+        } else if (animProgress < 0.55) {
+          // Phase 2: Clamp pneumatic gripper jaws onto the cube sides
+          const p = easeInOutCubic((animProgress - 0.44) / 0.11);
+          const closedIK = { ...graspIK, jawSpread: 0.54 };
+          lerpPose(currentPose, graspIK, closedIK, p);
+          applyRobotPose(currentPose);
+          cubeMesh.position.copy(slot);
+          cubeMesh.rotation.set(0, 0, 0);
+          cubeMesh.scale.setScalar(1.0);
+
+        } else if (animProgress < 0.80) {
+          // Phase 3A: Arm lifts and carries the cube locked directly inside the gripper jaws
+          const p = easeInOutCubic((animProgress - 0.55) / 0.25);
+          const closedGraspIK = { ...graspIK, jawSpread: 0.54 };
+          if (p < 0.42) {
+            lerpPose(currentPose, closedGraspIK, liftIK, p / 0.42);
+          } else {
+            lerpPose(currentPose, liftIK, presentIK, (p - 0.42) / 0.58);
+          }
+          applyRobotPose(currentPose);
+
+          // Lock cube directly to the gripper's toolTipAnchor so arm and cube move in 100% sync
+          toolTipAnchor.getWorldPosition(tipWorldPos);
+          cubeMesh.position.copy(tipWorldPos);
+          cubeMesh.rotation.set(0, baseYawGroup.rotation.y, 0);
+          cubeMesh.scale.setScalar(1.0);
+
+        } else {
+          // Phase 3B: Present cube smoothly from gripper to camera lens to fill screen
+          const p = easeInOutCubic((animProgress - 0.80) / 0.20);
+          applyRobotPose(presentIK);
+          toolTipAnchor.getWorldPosition(tipWorldPos);
+
+          camera.getWorldDirection(cameraFrontTarget);
+          cameraFrontTarget.multiplyScalar(1.32).add(camera.position);
+
+          cubeMesh.position.lerpVectors(tipWorldPos, cameraFrontTarget, p);
+          cubeMesh.lookAt(camera.position);
+          cubeMesh.scale.setScalar(THREE.MathUtils.lerp(1.0, 1.65, p));
+        }
+
+        if (animProgress >= 1) {
+          appState = 'READING';
+          openCubeReader(activeCubeIndex);
+        }
+
+      } else if (appState === 'RETURNING' && activeCubeIndex >= 0) {
+        animProgress = Math.min(1, animProgress + dt * 0.66);
+        const cubeMesh = cubeMeshes[activeCubeIndex];
+        const slot = cubeSlots[activeCubeIndex];
+
+        const approachPos = new THREE.Vector3(slot.x, slot.y + 0.78, slot.z);
+        const liftPos = new THREE.Vector3(slot.x * 0.65, slot.y + 1.25, slot.z - 0.15);
+        const presentPos = new THREE.Vector3(slot.x * 0.25, 2.55, 2.35);
+
+        const approachIK = computeIKForGripperTarget(approachPos, 0.64);
+        const closedGraspIK = computeIKForGripperTarget(slot, 0.54);
+        const openGraspIK = computeIKForGripperTarget(slot, 0.64);
+        const liftIK = computeIKForGripperTarget(liftPos, 0.54);
+        const presentIK = computeIKForGripperTarget(presentPos, 0.54);
+
+        if (animProgress < 0.24) {
+          // Phase 1: Return cube smoothly from camera back into the closed gripper jaws
+          const p = easeInOutCubic(animProgress / 0.24);
+          lerpPose(currentPose, returnStartPose, presentIK, p);
+          applyRobotPose(currentPose);
+          toolTipAnchor.getWorldPosition(tipWorldPos);
+
+          camera.getWorldDirection(cameraFrontTarget);
+          cameraFrontTarget.multiplyScalar(1.32).add(camera.position);
+
+          cubeMesh.position.lerpVectors(cameraFrontTarget, tipWorldPos, p);
+          cubeMesh.rotation.set(0, THREE.MathUtils.lerp(0, baseYawGroup.rotation.y, p), 0);
+          cubeMesh.scale.setScalar(THREE.MathUtils.lerp(1.65, 1.0, p));
+
+        } else if (animProgress < 0.68) {
+          // Phase 2: Arm lowers cube locked inside gripper jaws directly onto its docking pad
+          const p = easeInOutCubic((animProgress - 0.24) / 0.44);
+          if (p < 0.55) {
+            lerpPose(currentPose, presentIK, liftIK, p / 0.55);
+          } else {
+            lerpPose(currentPose, liftIK, closedGraspIK, (p - 0.55) / 0.45);
+          }
+          applyRobotPose(currentPose);
+
+          toolTipAnchor.getWorldPosition(tipWorldPos);
+          cubeMesh.position.copy(tipWorldPos);
+          cubeMesh.rotation.set(0, baseYawGroup.rotation.y, 0);
+          cubeMesh.scale.setScalar(1.0);
+
+        } else if (animProgress < 0.78) {
+          // Phase 3: Open gripper jaws while cube rests firmly on the pad
+          const p = easeInOutCubic((animProgress - 0.68) / 0.10);
+          lerpPose(currentPose, closedGraspIK, openGraspIK, p);
+          applyRobotPose(currentPose);
+          cubeMesh.position.copy(slot);
+          cubeMesh.rotation.set(0, 0, 0);
+          cubeMesh.scale.setScalar(1.0);
+
+        } else {
+          // Phase 4: Retract arm cleanly upward and back to neutral home pose
+          const p = easeInOutCubic((animProgress - 0.78) / 0.22);
+          cubeMesh.position.copy(slot);
+          cubeMesh.rotation.set(0, 0, 0);
+          cubeMesh.scale.setScalar(1.0);
+          if (p < 0.45) {
+            lerpPose(currentPose, openGraspIK, approachIK, p / 0.45);
+          } else {
+            lerpPose(currentPose, approachIK, homePose, (p - 0.45) / 0.55);
+          }
+          applyRobotPose(currentPose);
+        }
+
+        if (animProgress >= 1) {
+          activeCubeIndex = -1;
+          appState = 'IDLE';
+          updateUIText();
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Handle Viewport Resize
+    window.addEventListener('resize', () => {
+      applyFixedCamera();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+
+    // Start Animation Loop safely once DOM & resources are ready
+    function startApp() {
+      updateUIText();
+      animate();
+    }
+
+    if (document.readyState === 'complete') {
+      startApp();
+    } else {
+      window.addEventListener('load', startApp);
+    }
+  </script>
+</body>
+</html>
